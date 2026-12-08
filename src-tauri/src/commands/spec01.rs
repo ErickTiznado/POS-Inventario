@@ -413,10 +413,11 @@ pub fn query_bootstrap_state(connection: &Connection) -> Result<BootstrapStateDt
 pub fn verify_user_pin_in_db(
     connection: &Connection,
     lockout_tracker: &PinLockoutTracker,
-    user_id: &str,
+    user_id: Option<&str>,
     pin: &str,
 ) -> Result<VerifyPinResultDto, String> {
-    let remaining_lockout = lockout_tracker.remaining_lockout_seconds(user_id);
+    let lockout_key = user_id.unwrap_or("global_pin_screen");
+    let remaining_lockout = lockout_tracker.remaining_lockout_seconds(lockout_key);
     if remaining_lockout > 0 {
         return Ok(VerifyPinResultDto {
             ok: false,
@@ -439,58 +440,67 @@ pub fn verify_user_pin_in_db(
         .map_err(|err| format!("Error al leer store_settings: {err}"))?
         .unwrap_or(false);
 
-    let record: Option<(String, String, String, String)> = connection
-        .query_row(
-            "SELECT id, name, role, pin_hash FROM users
-             WHERE id = ?1 AND is_active = 1 AND deleted_at IS NULL",
-            [user_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .optional()
-        .map_err(|err| format!("Error al buscar usuario: {err}"))?;
-
-    let Some((id, name, role, pin_hash)) = record else {
-        return Ok(VerifyPinResultDto {
-            ok: false,
-            user: None,
-            failed_attempts: 0,
-            lockout_seconds: 0,
-            error_message: Some("Usuario no encontrado o inactivo.".to_string()),
-        });
+    let mut stmt = if user_id.is_some() {
+        connection
+            .prepare(
+                "SELECT id, name, role, pin_hash FROM users
+                 WHERE id = ?1 AND is_active = 1 AND deleted_at IS NULL",
+            )
+            .map_err(|err| format!("Error al preparar consulta de usuario: {err}"))?
+    } else {
+        connection
+            .prepare(
+                "SELECT id, name, role, pin_hash FROM users
+                 WHERE is_active = 1 AND deleted_at IS NULL",
+            )
+            .map_err(|err| format!("Error al preparar consulta de usuarios: {err}"))?
     };
 
-    if !verify_pin_hash(pin, &pin_hash) {
-        let (failed_attempts, lockout_seconds) = lockout_tracker.record_failure(user_id);
-        let message = if lockout_seconds > 0 {
-            format!("Demasiados intentos fallidos. Espera {lockout_seconds} s para reintentar.")
-        } else {
-            format!("PIN incorrecto ({failed_attempts}/5 intentos).")
-        };
-        return Ok(VerifyPinResultDto {
-            ok: false,
-            user: None,
-            failed_attempts,
-            lockout_seconds,
-            error_message: Some(message),
-        });
+    let candidates: Vec<(String, String, String, String)> = if let Some(uid) = user_id {
+        stmt.query_map([uid], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+            .map_err(|err| format!("Error al consultar usuario: {err}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|err| format!("Error al mapear usuario: {err}"))?
+    } else {
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+            .map_err(|err| format!("Error al consultar usuarios: {err}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|err| format!("Error al mapear usuarios: {err}"))?
+    };
+
+    for (id, name, role, pin_hash) in candidates {
+        if verify_pin_hash(pin, &pin_hash) {
+            lockout_tracker.record_success(lockout_key);
+            let initials = derive_initials(&name);
+            let can_access_physical_count = role == "owner" || allow_cashier_physical_count;
+            return Ok(VerifyPinResultDto {
+                ok: true,
+                user: Some(ActiveUserDto {
+                    id,
+                    name,
+                    initials,
+                    role,
+                    can_access_physical_count,
+                }),
+                failed_attempts: 0,
+                lockout_seconds: 0,
+                error_message: None,
+            });
+        }
     }
 
-    lockout_tracker.record_success(user_id);
-    let initials = derive_initials(&name);
-    let can_access_physical_count = role == "owner" || allow_cashier_physical_count;
-
+    let (failed_attempts, lockout_seconds) = lockout_tracker.record_failure(lockout_key);
+    let message = if lockout_seconds > 0 {
+        format!("Demasiados intentos fallidos. Espera {lockout_seconds} s para reintentar.")
+    } else {
+        format!("PIN incorrecto ({failed_attempts}/5 intentos).")
+    };
     Ok(VerifyPinResultDto {
-        ok: true,
-        user: Some(ActiveUserDto {
-            id,
-            name,
-            initials,
-            role,
-            can_access_physical_count,
-        }),
-        failed_attempts: 0,
-        lockout_seconds: 0,
-        error_message: None,
+        ok: false,
+        user: None,
+        failed_attempts,
+        lockout_seconds,
+        error_message: Some(message),
     })
 }
 
@@ -621,11 +631,11 @@ pub fn link_device_with_supabase(
 pub fn verify_user_pin(
     db: State<'_, DatabaseState>,
     lockout_tracker: State<'_, PinLockoutTracker>,
-    user_id: String,
     pin: String,
+    user_id: Option<String>,
 ) -> Result<VerifyPinResultDto, String> {
     let connection = db.connection.lock().map_err(|_| "DB lock error".to_string())?;
-    verify_user_pin_in_db(&connection, &lockout_tracker, &user_id, &pin)
+    verify_user_pin_in_db(&connection, &lockout_tracker, user_id.as_deref(), &pin)
 }
 
 #[tauri::command]
@@ -757,20 +767,19 @@ mod tests {
         assert!(bootstrap.is_device_linked);
         assert_eq!(bootstrap.users.len(), 2);
 
-        let owner = &bootstrap.users[0];
-        let ok_res = verify_user_pin_in_db(&connection, &tracker, &owner.id, "1234")
+        let ok_res = verify_user_pin_in_db(&connection, &tracker, None, "1234")
             .expect("verify should run");
         assert!(ok_res.ok);
         assert_eq!(ok_res.user.unwrap().role, "owner");
 
         for _ in 0..4 {
-            let fail = verify_user_pin_in_db(&connection, &tracker, &owner.id, "9999")
+            let fail = verify_user_pin_in_db(&connection, &tracker, None, "9999")
                 .expect("verify should run");
             assert!(!fail.ok);
             assert_eq!(fail.lockout_seconds, 0);
         }
 
-        let fifth = verify_user_pin_in_db(&connection, &tracker, &owner.id, "9999")
+        let fifth = verify_user_pin_in_db(&connection, &tracker, None, "9999")
             .expect("verify should run");
         assert!(!fifth.ok);
         assert_eq!(fifth.lockout_seconds, 30);

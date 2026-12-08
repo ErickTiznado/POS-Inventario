@@ -140,16 +140,14 @@ export async function linkDeviceWithSupabase(
   return getBootstrapState();
 }
 
-export async function verifyUserPin(
-  userId: string,
-  pin: string
-): Promise<VerifyPinResultDto> {
+export async function verifyUserPin(pin: string): Promise<VerifyPinResultDto> {
   if (isTauriRuntime()) {
-    return invoke<VerifyPinResultDto>('verify_user_pin', { userId, pin });
+    return invoke<VerifyPinResultDto>('verify_user_pin', { pin, userId: null });
   }
 
+  const lockoutKey = 'global_pin_screen';
   const now = Date.now();
-  const attemptState = mockAttempts.get(userId) ?? {
+  const attemptState = mockAttempts.get(lockoutKey) ?? {
     failedAttempts: 0,
     lockedUntilMs: null,
   };
@@ -170,22 +168,12 @@ export async function verifyUserPin(
     attemptState.lockedUntilMs = null;
   }
 
-  const matched = MOCK_USERS.find((candidate) => candidate.id === userId);
+  const matched = MOCK_USERS.find((candidate) => candidate.pin === pin);
   if (!matched) {
-    return {
-      ok: false,
-      user: null,
-      failedAttempts: 0,
-      lockoutSeconds: 0,
-      errorMessage: 'Usuario no encontrado o inactivo.',
-    };
-  }
-
-  if (matched.pin !== pin) {
     attemptState.failedAttempts += 1;
     if (attemptState.failedAttempts >= MAX_PIN_ATTEMPTS) {
       attemptState.lockedUntilMs = now + PIN_LOCKOUT_SECONDS * 1000;
-      mockAttempts.set(userId, attemptState);
+      mockAttempts.set(lockoutKey, attemptState);
       return {
         ok: false,
         user: null,
@@ -195,7 +183,7 @@ export async function verifyUserPin(
       };
     }
 
-    mockAttempts.set(userId, attemptState);
+    mockAttempts.set(lockoutKey, attemptState);
     return {
       ok: false,
       user: null,
@@ -205,7 +193,7 @@ export async function verifyUserPin(
     };
   }
 
-  mockAttempts.delete(userId);
+  mockAttempts.delete(lockoutKey);
   return {
     ok: true,
     user: toPublicUser(matched),

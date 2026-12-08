@@ -1,23 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Delete, Lock, ShieldCheck, UserRound } from 'lucide-react';
+import { Delete, Lock } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { ActiveUserDto, InputModality } from '@/domain/spec01';
 import { verifyUserPin } from '@/services/spec01-client';
 
 interface PinLockScreenProps {
   readonly storeName: string;
-  readonly users: readonly ActiveUserDto[];
   readonly modality: InputModality;
   readonly onAuthenticated: (user: ActiveUserDto) => void;
 }
@@ -26,21 +17,13 @@ const TOUCH_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 export function PinLockScreen({
   storeName,
-  users,
   modality,
   onAuthenticated,
 }: PinLockScreenProps) {
-  const [selectedUserId, setSelectedUserId] = useState<string>(() => users[0]?.id ?? '');
   const [pinValue, setPinValue] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const [isVerifying, setIsVerifying] = useState(false);
-
-  useEffect(() => {
-    if (!selectedUserId && users[0]) {
-      setSelectedUserId(users[0].id);
-    }
-  }, [selectedUserId, users]);
 
   useEffect(() => {
     if (lockoutSeconds <= 0) {
@@ -54,13 +37,13 @@ export function PinLockScreen({
 
   const submitPin = useCallback(
     async (candidatePin: string) => {
-      if (!selectedUserId || candidatePin.length !== 4 || lockoutSeconds > 0 || isVerifying) {
+      if (candidatePin.length !== 4 || lockoutSeconds > 0 || isVerifying) {
         return;
       }
       setIsVerifying(true);
       setErrorMessage(null);
       try {
-        const result = await verifyUserPin(selectedUserId, candidatePin);
+        const result = await verifyUserPin(candidatePin);
         if (result.ok && result.user) {
           setPinValue('');
           onAuthenticated(result.user);
@@ -78,7 +61,7 @@ export function PinLockScreen({
         setIsVerifying(false);
       }
     },
-    [isVerifying, lockoutSeconds, onAuthenticated, selectedUserId]
+    [isVerifying, lockoutSeconds, onAuthenticated]
   );
 
   const handlePinChange = (nextValue: string) => {
@@ -107,7 +90,7 @@ export function PinLockScreen({
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
-      <Card className="w-full max-w-md shadow-none">
+      <Card className="w-full max-w-sm shadow-none">
         <CardHeader className="space-y-2 text-center">
           <div className="mx-auto flex size-10 items-center justify-center rounded-md border bg-muted">
             <Lock className="size-5 text-foreground" aria-hidden="true" />
@@ -115,51 +98,9 @@ export function PinLockScreen({
           <CardTitle className="text-xl font-semibold tracking-tight">
             {storeName}
           </CardTitle>
-          <CardDescription>
-            Selecciona tu usuario e ingresa tu PIN de 4 dígitos (acceso 100% offline).
-          </CardDescription>
         </CardHeader>
 
         <CardContent className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Usuario</span>
-            <ToggleGroup
-              type="single"
-              value={selectedUserId}
-              onValueChange={(nextId) => {
-                if (!nextId) {
-                  return;
-                }
-                setSelectedUserId(nextId);
-                setPinValue('');
-                setErrorMessage(null);
-              }}
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-              aria-label="Seleccionar usuario"
-            >
-              {users.map((user) => (
-                <ToggleGroupItem
-                  key={user.id}
-                  value={user.id}
-                  variant="outline"
-                  className="flex h-auto items-center justify-between gap-2 px-3 py-2.5"
-                >
-                  <span className="flex items-center gap-2 truncate text-sm font-medium">
-                    {user.role === 'owner' ? (
-                      <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <UserRound className="size-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="truncate">{user.name}</span>
-                  </span>
-                  <Badge variant={user.role === 'owner' ? 'default' : 'secondary'}>
-                    {user.role === 'owner' ? 'Dueño' : 'Cajero'}
-                  </Badge>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-
           <div className="flex flex-col items-center gap-3">
             <span className="text-xs font-medium text-muted-foreground">PIN de acceso</span>
             <InputOTP
@@ -169,6 +110,7 @@ export function PinLockScreen({
               disabled={isLocked || isVerifying}
               inputMode={modality === 'touch' ? 'none' : 'numeric'}
               aria-label="PIN de 4 dígitos"
+              autoFocus
             >
               <InputOTPGroup>
                 <InputOTPSlot index={0} />

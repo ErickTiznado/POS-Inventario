@@ -16,10 +16,7 @@ describe('Spec 01 BDD — Acceso offline por PIN, barra de estado y personalizac
     const user = userEvent.setup();
     render(<App />);
 
-    const anaButton = await screen.findByRole('radio', { name: /Ana/i });
-    await user.click(anaButton);
-
-    const pinInput = screen.getByLabelText('PIN de 4 dígitos');
+    const pinInput = await screen.findByLabelText('PIN de 4 dígitos');
     await user.type(pinInput, '0000');
 
     expect(await screen.findByText('Caja (Punto de Venta)')).toBeInTheDocument();

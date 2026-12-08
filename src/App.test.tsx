@@ -9,10 +9,11 @@ describe('App', () => {
     resetMockAuthState();
   });
 
-  it('renders the offline PIN lock screen for Tiendas Bros', async () => {
+  it('renders the PIN-only lock screen without exposing user names', async () => {
     render(<App />);
     expect(await screen.findByText('Tiendas Bros')).toBeInTheDocument();
-    expect(screen.getByText('Kevin Bonilla')).toBeInTheDocument();
-    expect(screen.getByText('Ana')).toBeInTheDocument();
+    expect(screen.getByLabelText('PIN de 4 dígitos')).toBeInTheDocument();
+    expect(screen.queryByText('Kevin Bonilla')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ana')).not.toBeInTheDocument();
   });
 });

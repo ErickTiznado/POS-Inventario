@@ -77,7 +77,6 @@ export function App() {
       <TooltipProvider delayDuration={250}>
         <PinLockScreen
           storeName={bootstrap.storeName}
-          users={bootstrap.users}
           modality={modality}
           onAuthenticated={handleLoginSuccess}
         />
