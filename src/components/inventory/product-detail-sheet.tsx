@@ -209,8 +209,11 @@ export function ProductDetailSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
-          <SheetHeader>
+        <SheetContent
+          side="right"
+          className="w-full overflow-y-auto data-[side=right]:sm:max-w-xl"
+        >
+          <SheetHeader className="pb-2">
             <SheetTitle>
               {detail ? `#${detail.internalCode} · ${detail.name}` : 'Nuevo Producto'}
             </SheetTitle>
@@ -223,7 +226,8 @@ export function ProductDetailSheet({
             </SheetDescription>
           </SheetHeader>
 
-          <Tabs defaultValue="general" className="mt-4">
+          <div className="px-4 pb-6">
+          <Tabs defaultValue="general" className="mt-2">
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="general">General</TabsTrigger>
               <TabsTrigger value="barcodes" disabled={!productId}>
@@ -594,6 +598,7 @@ export function ProductDetailSheet({
               </Table>
             </TabsContent>
           </Tabs>
+          </div>
         </SheetContent>
       </Sheet>
 
