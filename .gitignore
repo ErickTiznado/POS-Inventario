@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-ssr/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/android/
+src-tauri/gen/apple/
+
+# Local databases & env
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+.env
+.env.local
+.env.*.local
+
+# Design archives & binaries
+*.zip
+disenos/*.pdf
+disenos/*.zip
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,263 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-active: var(--primary-active);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-destructive-foreground: var(--status-destructive-foreground);
+  --color-status-destructive-bg: var(--status-destructive-bg);
+  --color-status-destructive-border: var(--status-destructive-border);
+  --color-status-info-foreground: var(--status-info-foreground);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-border: var(--status-info-border);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-4xl: 9999px;
+}
+
+/* Tiendas Bros POS — Flat Neutral Light Theme (design.md v2.0) */
+:root {
+  --radius: 8px;
+  --background: #F8F9FA;
+  --foreground: #111315;
+  --card: #FFFFFF;
+  --card-foreground: #111315;
+  --popover: #FFFFFF;
+  --popover-foreground: #111315;
+  --sidebar: #F1F3F5;
+  --sidebar-foreground: #111315;
+  --sidebar-primary: #18181B;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EAECEF;
+  --sidebar-accent-foreground: #111315;
+  --sidebar-border: #E2E5E9;
+  --sidebar-ring: #18181B;
+  --muted: #F1F3F5;
+  --muted-foreground: #5C6470;
+  --border: #E2E5E9;
+  --input: #D1D6DD;
+  --primary: #18181B;
+  --primary-foreground: #FFFFFF;
+  --primary-active: #27272A;
+  --secondary: #ECEEF1;
+  --secondary-foreground: #111315;
+  --accent: #EAECEF;
+  --accent-foreground: #111315;
+  --ring: #18181B;
+  --destructive: #B91C1C;
+  --destructive-foreground: #FFFFFF;
+
+  --chart-1: #18181B;
+  --chart-2: #15803D;
+  --chart-3: #475569;
+  --chart-4: #64748B;
+  --chart-5: #94A3B8;
+
+  /* Immutable semantic status tokens */
+  --status-success-foreground: #15803D;
+  --status-success-bg: #ECFDF3;
+  --status-success-border: #BBF7D0;
+  --status-warning-foreground: #B45309;
+  --status-warning-bg: #FFFBEB;
+  --status-warning-border: #FDE68A;
+  --status-destructive-foreground: #B91C1C;
+  --status-destructive-bg: #FEF2F2;
+  --status-destructive-border: #FECACA;
+  --status-info-foreground: #1D4ED8;
+  --status-info-bg: #EFF6FF;
+  --status-info-border: #BFDBFE;
+}
+
+/* Tiendas Bros POS — Flat Neutral Dark Theme (design.md v2.0) */
+.dark {
+  --background: #0E1012;
+  --foreground: #F4F5F7;
+  --card: #16191D;
+  --card-foreground: #F4F5F7;
+  --popover: #1A1E24;
+  --popover-foreground: #F4F5F7;
+  --sidebar: #1C2026;
+  --sidebar-foreground: #F4F5F7;
+  --sidebar-primary: #F4F5F7;
+  --sidebar-primary-foreground: #111315;
+  --sidebar-accent: #252B34;
+  --sidebar-accent-foreground: #F4F5F7;
+  --sidebar-border: #282E36;
+  --sidebar-ring: #D1D6DD;
+  --muted: #1C2026;
+  --muted-foreground: #9AA2AE;
+  --border: #282E36;
+  --input: #343C47;
+  --primary: #F4F5F7;
+  --primary-foreground: #111315;
+  --primary-active: #E2E5E9;
+  --secondary: #232830;
+  --secondary-foreground: #F4F5F7;
+  --accent: #252B34;
+  --accent-foreground: #F4F5F7;
+  --ring: #D1D6DD;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+
+  --chart-1: #F4F5F7;
+  --chart-2: #4ADE80;
+  --chart-3: #94A3B8;
+  --chart-4: #64748B;
+  --chart-5: #475569;
+
+  --status-success-foreground: #4ADE80;
+  --status-success-bg: #0D2818;
+  --status-success-border: #166534;
+  --status-warning-foreground: #FBBF24;
+  --status-warning-bg: #2B1F08;
+  --status-warning-border: #92400E;
+  --status-destructive-foreground: #F87171;
+  --status-destructive-bg: #2C1012;
+  --status-destructive-border: #991B1B;
+  --status-info-foreground: #60A5FA;
+  --status-info-bg: #0F1E3A;
+  --status-info-border: #1E40AF;
+}
+
+/* Store-synced Primary Color Presets (Light) */
+:root[data-primary="cobalt"] {
+  --primary: #1E40AF;
+  --primary-active: #1E3A8A;
+  --primary-foreground: #FFFFFF;
+}
+:root[data-primary="teal"] {
+  --primary: #0F766E;
+  --primary-active: #115E59;
+  --primary-foreground: #FFFFFF;
+}
+:root[data-primary="indigo"] {
+  --primary: #4338CA;
+  --primary-active: #3730A3;
+  --primary-foreground: #FFFFFF;
+}
+:root[data-primary="plum"] {
+  --primary: #7E22CE;
+  --primary-active: #6B21A8;
+  --primary-foreground: #FFFFFF;
+}
+:root[data-primary="charcoal-warm"] {
+  --primary: #44403C;
+  --primary-active: #292524;
+  --primary-foreground: #FFFFFF;
+}
+
+/* Store-synced Primary Color Presets (Dark) */
+.dark[data-primary="cobalt"] {
+  --primary: #60A5FA;
+  --primary-active: #3B82F6;
+  --primary-foreground: #0E1012;
+}
+.dark[data-primary="teal"] {
+  --primary: #2DD4BF;
+  --primary-active: #14B8A6;
+  --primary-foreground: #0E1012;
+}
+.dark[data-primary="indigo"] {
+  --primary: #818CF8;
+  --primary-active: #6366F1;
+  --primary-foreground: #0E1012;
+}
+.dark[data-primary="plum"] {
+  --primary: #C084FC;
+  --primary-active: #A855F7;
+  --primary-foreground: #0E1012;
+}
+.dark[data-primary="charcoal-warm"] {
+  --primary: #D6D3D1;
+  --primary-active: #A8A29E;
+  --primary-foreground: #0E1012;
+}
+
+:root[data-primary]:not([data-primary="neutral"]) {
+  --ring: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --chart-1: var(--primary);
+}
+
+/* Reduced motion accessibility (OS preference + local device setting) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/40;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "cv11", "ss01";
+  }
+}

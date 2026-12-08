@@ -1,0 +1,28 @@
+[package]
+name = "tiendas-bros-pos"
+version = "0.1.0"
+description = "Tiendas Bros POS — Offline-first POS & Inventory (Desktop Windows & Android Tablet)"
+authors = ["Tiendas Bros"]
+edition = "2021"
+
+[lib]
+name = "tiendas_bros_pos_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.35", features = ["bundled"] }
+uuid = { version = "1", features = ["v7", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+argon2 = "0.5"
+calamine = "0.26"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

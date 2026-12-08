@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Tiendas Bros POS</title>
+    <script>
+      /* Synchronous pre-paint hydration mirror (design.md §2.3) to prevent theme FOUC */
+      (function () {
+        try {
+          var raw = localStorage.getItem('tb.theme.snapshot');
+          if (!raw) return;
+          var snap = JSON.parse(raw);
+          var root = document.documentElement;
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = snap.themeMode === 'dark' || (snap.themeMode === 'system' && prefersDark);
+          root.classList.toggle('dark', isDark);
+          if (snap.primaryPreset) {
+            root.setAttribute('data-primary', snap.primaryPreset);
+          }
+          if (snap.primaryPreset === 'custom' && snap.primaryCustomHex) {
+            root.style.setProperty('--primary', snap.primaryCustomHex);
+          }
+          if (snap.reduceMotion) {
+            root.setAttribute('data-reduced-motion', 'true');
+          }
+        } catch (_err) {
+          /* Ignore malformed localStorage snapshot; SQLite bootstrap reconciles on mount */
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-background text-foreground antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
