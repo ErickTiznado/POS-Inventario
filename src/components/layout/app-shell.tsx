@@ -288,7 +288,7 @@ export function AppShell({
                   <SheetTitle>Más módulos</SheetTitle>
                   <SheetDescription>Accede a los módulos administrativos.</SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 flex flex-col gap-2">
+                <div className="mt-2 flex flex-col gap-2 px-4 pb-6">
                   {moreSheetItems.map((item) => {
                     const Icon = item.icon;
                     return (

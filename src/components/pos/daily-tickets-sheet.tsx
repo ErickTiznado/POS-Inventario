@@ -34,7 +34,10 @@ export function DailyTicketsSheet({
 }: DailyTicketsSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-lg">
+      <SheetContent
+        side="right"
+        className="w-full overflow-y-auto data-[side=right]:sm:max-w-lg"
+      >
         <SheetHeader>
           <SheetTitle>Historial de Tickets del Día</SheetTitle>
           <SheetDescription>
@@ -42,7 +45,7 @@ export function DailyTicketsSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-4 flex flex-col gap-2.5 overflow-y-auto">
+        <div className="mt-2 flex flex-col gap-2.5 px-4 pb-6">
           {tickets.length === 0 ? (
             <Empty className="border">
               <EmptyHeader>

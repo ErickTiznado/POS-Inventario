@@ -14,6 +14,9 @@ use commands::spec02::{
     lookup_product_by_barcode, open_cash_session, open_drawer_no_sale, print_sale_ticket,
     search_pos_products, unlink_barcode, void_sale_ticket,
 };
+use commands::spec03::{
+    get_inventory_kpis, get_inventory_page, list_categories, list_suppliers, upsert_product,
+};
 use db::{open_wal_database, DatabaseState};
 use tauri::Manager;
 
@@ -62,7 +65,12 @@ pub fn run() {
             print_sale_ticket,
             open_drawer_no_sale,
             get_session_tickets,
-            void_sale_ticket
+            void_sale_ticket,
+            get_inventory_kpis,
+            get_inventory_page,
+            upsert_product,
+            list_categories,
+            list_suppliers
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tiendas Bros POS");

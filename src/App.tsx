@@ -1,5 +1,6 @@
 import { DeviceOnboardingScreen } from '@/components/auth/device-onboarding-screen';
 import { PinLockScreen } from '@/components/auth/pin-lock-screen';
+import { InventoryWorkspace } from '@/components/inventory/inventory-workspace';
 import { AppShell } from '@/components/layout/app-shell';
 import { PosWorkspace } from '@/components/pos/pos-workspace';
 import { PersonalizacionTab } from '@/components/settings/personalizacion-tab';
@@ -105,6 +106,8 @@ export function App() {
             modality={modality}
             onTopBarStatusChange={updateTopBarStatus}
           />
+        ) : activeRoute === 'inventario' ? (
+          <InventoryWorkspace activeUser={activeUser} />
         ) : activeRoute === 'ajustes' && activeUser.role === 'owner' ? (
           <PersonalizacionTab
             savedConfig={bootstrap.personalization}

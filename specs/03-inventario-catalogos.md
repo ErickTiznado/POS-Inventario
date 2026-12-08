@@ -175,3 +175,12 @@ Característica: Inventario multi-código, segregación por rol y reposición po
     Entonces aparece el grupo "PEPSI" listando "Cerveza Regia 16 Oz"
     Y al pulsar "Crear compra con este proveedor" se abre "Nueva Compra" con "PEPSI" y el producto precargado
 ```
+
+---
+
+## 6. Ajustes de Auditoría EGM (Alineación IPC, Seguridad y Escáner Unificado)
+
+1. **Unidades enteras IPC:** Todos los DTOs de Spec 03 usan enteros escalados alineados a `0001_initial_schema.sql`: `*Cents` (centavos USD), `*MicroUsd` (diezmilésimas USD), `*X10k` (diezmilésimas de unidad) y `marginBps` (basis points, `1000` = `10.0%`).
+2. **`actorUserId` obligatorio en backend:** Todos los comandos de Spec 03 reciben `actorUserId: string`; Rust resuelve el rol en `users` para redactar costos/márgenes/KPIs financieros cuando es `cashier` y autorizar escrituras solo a `owner`.
+3. **Escáner unificado (`useBarcodeInput` + cámara):** Reutilizado en `InventoryToolbar`, `ProductDetailSheet → Códigos de barras` y `Presentaciones`.
+4. **Completitud:** Se añade `Switch` `Exento de IVA` (`isTaxExempt`) en `ProductDetailSheet → General`, limpieza de `barcode = NULL` al hacer soft-delete de presentaciones, y DTOs explícitos (`ProductDetailDto`, `UpsertProductInput`, `UpsertPresentationInput`, `CategoryDto`, `SupplierDto`, `PagedResultDto<T>`).
