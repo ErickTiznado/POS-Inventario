@@ -28,3 +28,7 @@ if (typeof window !== 'undefined' && typeof window.ResizeObserver !== 'function'
     value: ResizeObserverMock,
   });
 }
+
+if (typeof document !== 'undefined' && typeof document.elementFromPoint !== 'function') {
+  document.elementFromPoint = () => null;
+}

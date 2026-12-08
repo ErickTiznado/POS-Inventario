@@ -1,12 +1,18 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { App } from './App';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from '@/App';
+import { resetMockAuthState } from '@/services/spec01-client';
 
-describe('BDD: Arranque inicial de Tiendas Bros POS', () => {
-  it('Dado la aplicación recién montada, Cuando se renderiza App, Entonces muestra el título y aplica el tema plano neutro', () => {
+describe('App', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetMockAuthState();
+  });
+
+  it('renders the offline PIN lock screen for Tiendas Bros', async () => {
     render(<App />);
-
-    expect(screen.getByRole('heading', { name: 'Tiendas Bros POS' })).toBeInTheDocument();
-    expect(document.documentElement.getAttribute('data-primary')).toBe('neutral');
+    expect(await screen.findByText('Tiendas Bros')).toBeInTheDocument();
+    expect(screen.getByText('Kevin Bonilla')).toBeInTheDocument();
+    expect(screen.getByText('Ana')).toBeInTheDocument();
   });
 });
