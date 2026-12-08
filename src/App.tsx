@@ -1,16 +1,11 @@
-import { useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
-import { toast } from 'sonner';
 import { DeviceOnboardingScreen } from '@/components/auth/device-onboarding-screen';
-import { OwnerPinEscalationDialog } from '@/components/auth/owner-pin-escalation-dialog';
 import { PinLockScreen } from '@/components/auth/pin-lock-screen';
 import { AppShell } from '@/components/layout/app-shell';
+import { PosWorkspace } from '@/components/pos/pos-workspace';
 import { PersonalizacionTab } from '@/components/settings/personalizacion-tab';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -22,8 +17,10 @@ import type { AppRouteKey } from '@/domain/spec01';
 import { useInputModality } from '@/hooks/use-input-modality';
 import { usePosSession } from '@/hooks/use-pos-session';
 
-const ROUTE_META: Record<Exclude<AppRouteKey, 'ajustes'>, { title: string; spec: string }> = {
-  caja: { title: 'Caja (Punto de Venta)', spec: 'Spec 02 — Próximo módulo' },
+const PLACEHOLDER_ROUTE_META: Record<
+  Exclude<AppRouteKey, 'caja' | 'ajustes'>,
+  { title: string; spec: string }
+> = {
   dashboard: { title: 'Dashboard Ejecutivo', spec: 'Spec 06 — Próximo módulo' },
   inventario: { title: 'Inventario y Catálogos', spec: 'Spec 03 — Próximo módulo' },
   compras: { title: 'Compras y Reposición', spec: 'Spec 04 — Próximo módulo' },
@@ -48,9 +45,8 @@ export function App() {
     handleSavePersonalization,
     handleResetPersonalization,
     applyPersonalizationLive,
+    updateTopBarStatus,
   } = usePosSession();
-
-  const [isEscalationOpen, setIsEscalationOpen] = useState(false);
 
   if (isLoading || !bootstrap) {
     return (
@@ -101,7 +97,15 @@ export function App() {
         onPrintTestTicket={handlePrintTestTicket}
         onLockSession={handleLockSession}
       >
-        {activeRoute === 'ajustes' && activeUser.role === 'owner' ? (
+        {activeRoute === 'caja' ? (
+          <PosWorkspace
+            activeUser={activeUser}
+            owners={ownerUsers}
+            cashSession={bootstrap.topBarStatus.cashSession}
+            modality={modality}
+            onTopBarStatusChange={updateTopBarStatus}
+          />
+        ) : activeRoute === 'ajustes' && activeUser.role === 'owner' ? (
           <PersonalizacionTab
             savedConfig={bootstrap.personalization}
             onPreview={applyPersonalizationLive}
@@ -113,10 +117,18 @@ export function App() {
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <CardTitle>
-                  {ROUTE_META[activeRoute === 'ajustes' ? 'caja' : activeRoute].title}
+                  {
+                    PLACEHOLDER_ROUTE_META[
+                      activeRoute === 'ajustes' ? 'dashboard' : activeRoute
+                    ].title
+                  }
                 </CardTitle>
                 <Badge variant="secondary">
-                  {ROUTE_META[activeRoute === 'ajustes' ? 'caja' : activeRoute].spec}
+                  {
+                    PLACEHOLDER_ROUTE_META[
+                      activeRoute === 'ajustes' ? 'dashboard' : activeRoute
+                    ].spec
+                  }
                 </Badge>
               </div>
               <CardDescription>
@@ -124,32 +136,9 @@ export function App() {
                 {activeUser.role === 'owner' ? 'Dueño' : 'Cajero'}).
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-3">
-              {activeUser.role === 'cashier' ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsEscalationOpen(true)}
-                >
-                  <ShieldAlert className="mr-2 size-4" aria-hidden="true" />
-                  Probar escalación de Dueño
-                </Button>
-              ) : null}
-            </CardContent>
           </Card>
         )}
       </AppShell>
-
-      <OwnerPinEscalationDialog
-        open={isEscalationOpen}
-        onOpenChange={setIsEscalationOpen}
-        reasonLabel="Abrir gaveta sin venta"
-        summaryText="Autorización puntual de demostración"
-        owners={ownerUsers}
-        onAuthorized={(authorizedByUserId) => {
-          toast.success(`Acción autorizada por Dueño (${authorizedByUserId.slice(0, 8)}…).`);
-        }}
-      />
 
       <Toaster position="bottom-right" />
     </TooltipProvider>

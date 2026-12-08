@@ -29,93 +29,115 @@
 
 | Comando Rust / Estado | Tipo | Tablas / Servicios | Propósito |
 |---|---|---|---|
-| `lookup_product_by_barcode` | Query | `product_barcodes`, `products`, `product_presentations`, `inventory_movements` | Busca un código de fábrica escaneado; retorna producto + presentaciones + stock actual o `null` si no existe. |
+| `open_cash_session` | Mutation | `cash_sessions`, `sync_outbox` | Abre turno de caja con fondo inicial (`openingFloatCents`) y `userId` explícito (reutilizado por Spec 05). |
+| `lookup_product_by_barcode` | Query | `product_barcodes`, `product_presentations`, `products`, `inventory_movements` | Busca un código de fábrica en `product_barcodes` **y** en `product_presentations.barcode`; retorna `{ product, matchedPresentationId }` o `null`. |
 | `search_pos_products` | Query | `products`, `categories`, `product_presentations`, `inventory_movements` | Búsqueda instantánea por nombre o `internal_code` (`1`–`392`), solo productos `is_active = true`. |
 | `get_quick_access_catalog` | Query | `products`, `categories`, `product_presentations`, `inventory_movements` | Carga productos con `is_quick_access = true` agrupados por categoría (ej. *Pan y Tortilla*, *Huevos*, *Lácteos*, *Helados*). |
-| `link_barcode_to_product` | Mutation | `product_barcodes` (+ `sync_outbox`) | Asocia código de fábrica a un producto existente (vinculación al vuelo). |
+| `link_barcode_to_product` | Mutation | `product_barcodes` (+ `sync_outbox`) | Asocia código de fábrica a un producto existente (recibe `userId` explícito). |
 | `unlink_barcode` | Mutation | `product_barcodes` (+ `sync_outbox`) | Usado por el botón `Deshacer` (10 s) en el `Sonner` de vinculación al vuelo. |
-| `complete_cash_sale` | Mutation | `sales`, `sale_items`, `inventory_movements`, `products`, `sync_outbox` | Transacción atómica en SQLite: crea venta + líneas, inserta deltas `-quantity_units` en Kardex, marca `products.needs_physical_count = true` si `stock_after < 0`, encola en `sync_outbox`. |
-| `print_sale_ticket` | Side-effect | ESC/POS USB (PC) o LAN Print Relay (Tablet) | Envía ticket 80 mm + pulso RJ11 (si `drawer_kick_enabled`). Actualiza `print_status` (`printed` \| `unprinted`). Nunca revierte una venta ya guardada. |
-| `open_drawer_no_sale` | Mutation | ESC/POS RJ11 + `cash_session_movements` (auditoría) | Abre gaveta sin venta registrando `authorized_by_user_id`. |
+| `complete_cash_sale` | Mutation | `sales`, `sale_items`, `inventory_movements`, `products`, `sync_outbox` | Transacción `BEGIN IMMEDIATE` en SQLite: recibe `userId` explícito, genera `ticket_number` (`PC-000142` / `TB-000038`), calcula y valida totales, IVA (`is_tax_exempt`), costos y ganancias server-side en Rust, inserta deltas `-quantity_units_x10k` en Kardex, marca `needs_physical_count = 1` si `stock_after < 0`, y encola en `sync_outbox`. |
+| `print_sale_ticket` | Side-effect | ESC/POS USB (PC) o LAN Print Relay (Tablet) | Envía ticket 80 mm + pulso RJ11 (si `drawer_kick_enabled`). Si `printer_mode === 'unconfigured'`, deja `print_status = 'unprinted'` sin error bloqueante. Nunca revierte una venta ya guardada. |
+| `open_drawer_no_sale` | Mutation | ESC/POS RJ11 + `cash_session_movements` (auditoría) | Abre gaveta sin venta registrando `userId` y `authorizedByUserId`. |
 | `get_session_tickets` | Query | `sales`, `sale_items`, `users` | Lista tickets de la sesión activa para reimpresión o anulación. |
-| `void_sale_ticket` | Mutation | `sales`, `inventory_movements` (`sale_void`), `sync_outbox` | Marca `sales.status = 'voided'`, guarda `authorized_by_user_id` e inserta movimientos inversos `+quantity_units` en Kardex. |
+| `void_sale_ticket` | Mutation | `sales`, `inventory_movements` (`sale_void`), `sync_outbox` | Recibe `userId` y `authorizedByUserId`, marca `sales.status = 'voided'` e inserta movimientos inversos `+quantity_units_x10k` en Kardex. |
 
 ---
 
-## 3. Contratos de Datos (DTOs)
+## 3. Contratos de Datos (DTOs — Enteros Exactos IPC)
+
+> **Convención IPC (EGM):** Todos los montos y cantidades viajan en enteros exactos alineados a `0001_initial_schema.sql` (`*Cents` = centavos USD, `*MicroUsd` = diezmilésimas de USD, `*X10k` = diezmilésimas de unidad). El formateo a `$X.XX` ocurre únicamente en la capa visual. Los costos (`avg_unit_cost_micro_usd`) **nunca** se exponen en `PosProductDto`.
 
 ```ts
+export type BarcodeSource = 'hid' | 'camera' | 'lan_remote';
+
+export interface BarcodeScanEvent {
+  readonly code: string;
+  readonly source: BarcodeSource;
+  readonly scannedAtMs: number;
+}
+
+export interface PosPresentationDto {
+  readonly id: string;
+  readonly name: string;               // ej. "Cartón 30 huevos", "Medio cartón"
+  readonly unitsQuantityX10k: number;  // 300000 (30), 150000 (15)
+  readonly salePriceCents: number;     // 500 ($5.00), 250 ($2.50)
+  readonly barcode: string | null;     // Código propio del paquete/cartón si existe
+}
+
 export interface PosProductDto {
-  id: string;
-  internalCode: number;       // 1..392+
-  name: string;               // ej. "Huevos", "Coca-Cola 3 Lt"
-  categoryId: string;
-  categoryName: string;       // ej. "Bebidas", "Pan y Tortilla"
-  salePrice: number | null;   // null en anomalías sin precio (ej. #355)
-  currentStock: number;       // SUM(inventory_movements.quantity_delta)
-  isQuickAccess: boolean;
-  presentations: Array<{
-    id: string;
-    name: string;             // ej. "Cartón 30 huevos", "Medio cartón"
-    unitsQuantity: number;    // 30, 15
-    salePrice: number;        // 5.00, 2.50
-  }>;
+  readonly id: string;
+  readonly internalCode: number;       // 1..392+
+  readonly name: string;               // ej. "Huevos", "Coca-Cola 3 Lt"
+  readonly categoryId: string;
+  readonly categoryName: string;       // ej. "Bebidas", "Pan y Tortilla"
+  readonly salePriceCents: number | null; // null en anomalías sin precio (ej. #355)
+  readonly currentStockX10k: number;   // SUM(inventory_movements.quantity_delta_x10k)
+  readonly minStockX10k: number;       // products.min_stock_x10k (para badge warning)
+  readonly isQuickAccess: boolean;
+  readonly isTaxExempt: boolean;
+  readonly presentations: readonly PosPresentationDto[];
+}
+
+export interface BarcodeLookupResultDto {
+  readonly product: PosProductDto;
+  readonly matchedPresentationId: string | null;
 }
 
 export interface CartLineState {
-  lineKey: string;            // UUID temporal de fila en carrito
-  productId: string | null;   // null si isManualItem === true
-  internalCode: number | null;
-  productName: string;
-  presentationId: string | null;
-  presentationName: string | null;
-  unitsPerPresentation: number; // 1 por defecto, 30 si Cartón
-  quantity: number;           // Cantidad de presentaciones/unidades en carrito
-  unitPrice: number;          // Precio por presentación/unidad
-  lineTotal: number;          // quantity * unitPrice
-  theoreticalStock: number | null;
-  isStockInsufficient: boolean; // theoreticalStock !== null && (theoreticalStock - quantity * unitsPerPresentation) < 0
-  isManualPrice: boolean;
-  isManualItem: boolean;
-  manualEstimatedCost: number | null;
-  authorizedByUserId: string | null;
-  justScannedAt: number | null; // Dispara resaltado CSS 180ms
+  readonly lineKey: string;            // UUID temporal de fila en carrito
+  readonly productId: string | null;   // null si isManualItem === true
+  readonly internalCode: number | null;
+  readonly productName: string;
+  readonly presentationId: string | null;
+  readonly presentationName: string | null;
+  readonly unitsPerPresentationX10k: number; // 10000 (1) por defecto, 300000 (30) si Cartón
+  readonly lineQuantity: number;       // Cantidad de presentaciones/unidades en carrito
+  readonly unitPriceCents: number;     // Precio por presentación/unidad en centavos
+  readonly lineTotalCents: number;     // lineQuantity * unitPriceCents
+  readonly theoreticalStockX10k: number | null;
+  readonly isStockInsufficient: boolean; // theoreticalStockX10k !== null && (theoreticalStockX10k - lineQuantity * unitsPerPresentationX10k) < 0
+  readonly isManualPrice: boolean;
+  readonly isManualItem: boolean;
+  readonly manualUnitCostMicroUsd: number | null;
+  readonly authorizedByUserId: string | null;
+  readonly justScannedAt: number | null; // Dispara resaltado CSS 180ms
 }
 
 export interface CompleteCashSaleInput {
-  cashSessionId: string;
-  cashReceived: number;
-  items: Array<{
-    productId: string | null;
-    presentationId: string | null;
-    productNameSnapshot: string;
-    quantityUnits: number;
-    unitPrice: number;
-    lineTotal: number;
-    isManualPrice: boolean;
-    isManualItem: boolean;
-    manualUnitCost: number | null;
-    authorizedByUserId: string | null;
-  }>;
+  readonly userId: string;
+  readonly cashSessionId: string;
+  readonly cashReceivedCents: number;
+  readonly items: readonly {
+    readonly productId: string | null;
+    readonly presentationId: string | null;
+    readonly productNameSnapshot: string;
+    readonly lineQuantity: number;
+    readonly unitsPerPresentationX10k: number;
+    readonly unitPriceCents: number;
+    readonly isManualPrice: boolean;
+    readonly isManualItem: boolean;
+    readonly manualUnitCostMicroUsd: number | null;
+    readonly authorizedByUserId: string | null;
+  }[];
 }
 
 export interface SessionTicketSummaryDto {
-  id: string;
-  ticketNumber: string;       // "PC-000142" | "TB-000038"
-  soldAtIso: string;
-  cashierName: string;
-  itemCount: number;
-  total: number;
-  cashReceived: number;
-  changeGiven: number;
-  status: 'completed' | 'voided';
-  printStatus: 'printed' | 'unprinted';
-  items: Array<{
-    productName: string;
-    quantityUnits: number;
-    unitPrice: number;
-    lineTotal: number;
-  }>;
+  readonly id: string;
+  readonly ticketNumber: string;       // "PC-000142" | "TB-000038"
+  readonly soldAtIso: string;
+  readonly cashierName: string;
+  readonly itemCount: number;
+  readonly totalCents: number;
+  readonly cashReceivedCents: number;
+  readonly changeGivenCents: number;
+  readonly status: 'completed' | 'voided';
+  readonly printStatus: 'printed' | 'unprinted';
+  readonly items: readonly {
+    readonly productName: string;
+    readonly quantityUnitsX10k: number;
+    readonly unitPriceCents: number;
+    readonly lineTotalCents: number;
+  }[];
 }
 ```
 
@@ -124,13 +146,15 @@ export interface SessionTicketSummaryDto {
 ## 4. Especificación de Componentes UI
 
 ### 4.1 `ClosedRegisterGate` (Compuerta cuando `cashSession.status === 'closed'`)
-- **Componentes `shadcn/ui`:** `Empty`, `Button`.
+- **Componentes `shadcn/ui`:** `Empty`, `Button`, `Dialog`.
 - **Fuente:** `TopBarStatusDto.cashSession.status`.
-- **Comportamiento:** Reemplaza el workspace de Caja con un mensaje claro (*"La caja está cerrada. Registra el fondo inicial para comenzar a cobrar."*) y `Button` `Abrir Caja` que abre `OpenCashSessionDialog` (definido en Spec 05) sin navegar fuera de Caja.
+- **Comportamiento:**
+  - Si `status === 'closed'`: reemplaza el workspace de Caja con un mensaje claro (*"La caja está cerrada. Registra el fondo inicial para comenzar a cobrar."*) y `Button` `Abrir Caja` que abre `OpenCashSessionDialog` (implementado de forma mínima en Spec 02 con `open_cash_session(userId, openingFloatCents)` y reutilizado en Spec 05).
+  - Si `status === 'merged_pending_review'`: permite seguir cobrando con un banner informativo no bloqueante recordando revisar la fusión en `Cierres`.
 
 ### 4.2 `PosProductCatalogPane` (Panel Izquierdo: 58% PC / 55% Tablet Horizontal / 100% Tablet Vertical)
 - **Sub-componentes:**
-  1. **`PosSearchBar`:** `InputGroup` + `InputGroupInput` (`F2`) + `InputGroupAddon` (lupa a la izquierda, `Badge` `"Lector listo"` a la derecha). Al escribir, consulta `search_pos_products` con debounce `120ms`.
+  1. **`PosSearchBar`:** `InputGroup` + `InputGroupInput` (`F2`) + `InputGroupAddon` (lupa a la izquierda, `Badge` `"Lector listo"` y botón icono `ScanBarcode` para abrir `CameraBarcodeScannerDialog` a la derecha). Al escribir, consulta `search_pos_products` con debounce `120ms`.
   2. **`QuickAccessCategoryTabs`:** `Tabs` / `ToggleGroup` (`F4` enfoca esta barra) con `Todos` + categorías que tengan productos con `is_quick_access = true` (ej. *Pan y Tortilla*, *Lácteos*, *Helados*, *Bebidas*).
   3. **`QuickAccessGrid` / `SearchResultsList`:** Grilla de `Button` `outline` planos (`min-h` `64px` PC / `72px` Tablet) mostrando:
      - `name` (máx. 2 líneas)
@@ -190,10 +214,13 @@ export interface SessionTicketSummaryDto {
 
 ---
 
-## 5. Reglas de Arbitraje HID y Teclado
-1. `useGlobalHidScanner` escucha ráfagas HID solo cuando **ningún** `Dialog`, `AlertDialog`, `Sheet` ni `InputOTP` esté abierto (salvo el input dedicado *"Escanear para agregar código"* en Ficha de Producto y el workspace de Conteo Físico).
+## 5. Reglas de Arbitraje de Escaneo (`useBarcodeInput`) y Teclado
+1. **Adaptador unificado `useBarcodeInput({ enabled, onScan })`:** Centraliza eventos `BarcodeScanEvent` provenientes de:
+   - **Pistola HID (`source: 'hid'`):** Escucha ráfagas HID solo cuando **ningún** `Dialog`, `AlertDialog`, `Sheet`, `Drawer` (incluyendo `CameraBarcodeScannerDialog`) ni `InputOTP` esté abierto.
+   - **Cámara del dispositivo (`source: 'camera'`):** `CameraBarcodeScannerDialog` usa `BarcodeDetector` nativo (o plugin nativo Android en Tauri v2) limitado a `ean_13`, `ean_8`, `upc_a`, `upc_e`, `code_128`, aplica **cooldown de `1200ms`** por código repetido y ofrece modo *Escaneo único* (cierra al detectar) vs *Continuo*.
+   - **Futuro escáner remoto LAN (`source: 'lan_remote'`):** Contrato abierto sin acoplar la UI de Caja.
 2. Los atajos `+` y `-` ignoran el evento cuando `document.activeElement` es `INPUT`, `TEXTAREA` o `SELECT`.
-3. Producto sin precio (`salePrice === null`, ej. `#355 Pan tostado BIMBO`) nunca entra al carrito con `$0.00`: muestra `Alert` indicando asignar precio o autorizar precio manual con PIN de Dueño.
+3. Producto sin precio (`salePriceCents === null`, ej. `#355 Pan tostado BIMBO`) nunca entra al carrito con `$0.00`: muestra `Alert` indicando asignar precio o autorizar precio manual con PIN de Dueño.
 
 ---
 
@@ -249,4 +276,15 @@ Característica: Cobro en mostrador, escáner HID y vinculación al vuelo
     Cuando el Cajero solicita anular "PC-000015" y el Dueño ingresa su PIN válido
     Entonces "PC-000015" cambia a status = "voided" con authorized_by_user_id del Dueño
     Y se inserta un movimiento Kardex tipo "sale_void" con quantity_delta +3
+
+  Escenario: Escaneo por cámara usa el mismo flujo unificado que la pistola HID
+    Dado que abro el escáner por cámara desde la barra de búsqueda de Caja
+    Cuando la cámara detecta un código vinculado a "Coca cola lata"
+    Entonces se agrega 1 unidad al carrito respetando el cooldown de 1200ms
+    Y si el código no existe en catálogo, se abre "UnknownBarcodeLinkDialog"
+
+  Escenario: Escaneo de código de barras de presentación preselecciona el volumen correcto
+    Dado que "Huevos" tiene una presentación "Cartón 30 huevos" con barcode "7411009990030"
+    Cuando escaneo "7411009990030"
+    Entonces se agrega al carrito directamente con la presentación "Cartón 30 huevos" ($5.00)
 ```
