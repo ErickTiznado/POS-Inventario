@@ -19,7 +19,7 @@ describe('Spec 01 BDD — Acceso offline por PIN, barra de estado y personalizac
     const pinInput = await screen.findByLabelText('PIN de 4 dígitos');
     await user.type(pinInput, '0000');
 
-    expect(await screen.findByText('Caja (Punto de Venta)')).toBeInTheDocument();
+    expect(await screen.findByText('La caja está cerrada')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Dashboard' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Compras' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajustes' })).not.toBeInTheDocument();

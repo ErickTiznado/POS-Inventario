@@ -9,6 +9,11 @@ use commands::spec01::{
     link_device_with_supabase, print_test_ticket, save_device_ergonomics,
     save_store_personalization, trigger_manual_sync, verify_user_pin,
 };
+use commands::spec02::{
+    complete_cash_sale, get_quick_access_catalog, get_session_tickets, link_barcode_to_product,
+    lookup_product_by_barcode, open_cash_session, open_drawer_no_sale, print_sale_ticket,
+    search_pos_products, unlink_barcode, void_sale_ticket,
+};
 use db::{open_wal_database, DatabaseState};
 use tauri::Manager;
 
@@ -46,7 +51,18 @@ pub fn run() {
             trigger_manual_sync,
             save_store_personalization,
             save_device_ergonomics,
-            print_test_ticket
+            print_test_ticket,
+            open_cash_session,
+            lookup_product_by_barcode,
+            search_pos_products,
+            get_quick_access_catalog,
+            link_barcode_to_product,
+            unlink_barcode,
+            complete_cash_sale,
+            print_sale_ticket,
+            open_drawer_no_sale,
+            get_session_tickets,
+            void_sale_ticket
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tiendas Bros POS");

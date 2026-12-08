@@ -152,6 +152,12 @@ export function usePosSession() {
     await handleSavePersonalization(DEFAULT_THEME_SNAPSHOT);
   }, [handleSavePersonalization]);
 
+  const updateTopBarStatus = useCallback((nextTopBarStatus: TopBarStatusDto) => {
+    setBootstrap((prev) =>
+      prev ? { ...prev, topBarStatus: nextTopBarStatus } : prev
+    );
+  }, []);
+
   return {
     bootstrap,
     isLoading,
@@ -167,5 +173,6 @@ export function usePosSession() {
     handleSavePersonalization,
     handleResetPersonalization,
     applyPersonalizationLive,
+    updateTopBarStatus,
   };
 }
